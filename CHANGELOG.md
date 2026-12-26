@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 2.3.2 (dezembro de 2026)
+- Lista de peças também embutida no `index.html`: se o `exercicios.js` faltar ou tiver erro, o aplicativo abre com a lista interna e mostra um aviso, em vez de parar.
+
+## 2.3.1 (dezembro de 2026)
+- Prova em PDF: opção de 1, 2 ou 3 questões por folha.
+
+## 2.3 (dezembro de 2026)
+- Painel do professor, aba "Prova em PDF": monta avaliação impressa com as vistas ou a perspectiva de cada peça e a malha de resposta com o ponto inicial; gabarito em arquivo separado; versões A a D com ordem embaralhada.
+
 ## 2.2 (novembro de 2026)
 - Login e senha para o Painel do professor, configurados pelo próprio painel (seção Acesso) e gravados como código derivado da senha no `exercicios.js`.
 

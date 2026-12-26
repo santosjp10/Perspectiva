@@ -221,6 +221,13 @@ ul.fb li.bad{ border-color:var(--bad); }
 textarea.txt{ resize:vertical; }
 .pklist{ max-height:52vh; overflow:auto; border:1px solid var(--rule); border-radius:4px; padding:6px 10px; }
 .pklist h4{ margin:8px 0 2px; font:600 14px "Barlow Condensed", sans-serif; color:var(--muted); display:flex; gap:8px; align-items:center; }
+.pvrow{ display:grid !important; grid-template-columns:minmax(0,1fr) 190px; gap:6px; align-items:center; }
+.pvrow .txt{ padding:3px 6px; font-size:13px; }
+.pvrow.on span{ font-weight:600; color:var(--accent); }
+.pvorder{ padding-left:20px; margin:4px 0; font-size:13.5px; max-height:28vh; overflow:auto; }
+.pvorder li{ display:flex; justify-content:space-between; gap:6px; align-items:center; padding:1px 0; }
+.pvorder em{ color:var(--muted); font-style:normal; }
+.pvbtns .btn{ padding:2px 7px; }
 .pklist label{ display:flex; gap:6px; align-items:center; font-size:13.5px; padding:1px 0; }
 .pklist label.dis{ opacity:.45; }
 .frm{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
@@ -414,6 +421,7 @@ textarea.txt{ resize:vertical; }
   <div class="modes" role="tablist" aria-label="Seções do painel">
     <button role="tab" id="ptabLink" aria-selected="true">Link de atividade</button>
     <button role="tab" id="ptabEd" aria-selected="false">Editor de peças</button>
+    <button role="tab" id="ptabPv" aria-selected="false">Prova em PDF</button>
     <button role="tab" id="ptabVer" aria-selected="false">Verificar peças</button>
     <button role="tab" id="ptabAc" aria-selected="false">Acesso</button>
   </div>
@@ -511,6 +519,38 @@ textarea.txt{ resize:vertical; }
         </div>
       </div>
     </section>
+    <section id="pPv" hidden>
+      <p class="note" style="margin-top:0">Monte uma avaliação impressa: o aluno desenha à mão sobre as malhas, como no aplicativo. Cada questão ocupa uma página, com a figura dada (vistas ou perspectiva) e a malha de resposta com o ponto inicial. O gabarito sai em arquivo separado, com a solução desenhada.</p>
+      <div class="pgrid">
+        <div>
+          <div class="frm" style="grid-template-columns:1fr">
+            <label>Título<input class="txt" id="pvTitulo"></label>
+          </div>
+          <div class="frm">
+            <label>Turma ou semestre<input class="txt" id="pvTurma" placeholder="Ex.: Agronomia 2027/1"></label>
+            <label>Data<input class="txt" type="date" id="pvData"></label>
+            <label>Valor total da prova<input class="txt" type="number" id="pvTotal" min="0" step="0.5" value="10"></label>
+            <label>Versão<select class="txt" id="pvVersao"><option value="">Única (ordem da lista)</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+          </div>
+          <div class="frm" style="grid-template-columns:1fr">
+            <label>Instruções<textarea class="txt" id="pvInstr" rows="4"></textarea></label>
+          </div>
+          <label class="opt"><input type="checkbox" id="pvMalha" checked> Malha de 1 módulo nas faces da perspectiva (questões de vistas)</label>
+          <label class="opt"><input type="checkbox" id="pvNomes"> Mostrar o nome da peça no enunciado</label>
+          <label class="opt">Questões por folha <select class="txt" id="pvPorPag" style="width:auto"><option value="1">1 (malha grande)</option><option value="2">2 (economia de papel)</option><option value="3">3 (máxima economia, peças pequenas)</option></select></label>
+          <h3>Questões da prova</h3>
+          <ol id="pvOrder" class="pvorder"></ol>
+          <p class="note" id="pvInfo"></p>
+          <div class="exp"><button class="btn primary" id="pvGen">Gerar prova (PDF)</button><button class="btn" id="pvGab">Gerar gabarito (PDF)</button></div>
+          <p class="note">As versões A a D embaralham a ordem das questões, sempre do mesmo jeito para a mesma letra. Gere o gabarito com a mesma versão da prova.</p>
+        </div>
+        <div>
+          <h3 style="margin-top:0">Escolher peças</h3>
+          <div class="exp" style="margin:0 0 6px;align-items:center"><span>Sortear</span><input class="txt" type="number" id="pvRandN" min="1" max="20" value="4" style="width:64px"><button class="btn" id="pvRandom">peças</button><button class="btn" id="pvClear">Limpar seleção</button></div>
+          <div id="pvList" class="pklist"></div>
+        </div>
+      </div>
+    </section>
     <section id="pVer" hidden>
       <p class="note" style="margin-top:0">Confere todas as peças: geometria válida, arestas sobre os nós da malha, gabarito que recebe nota 100 e disponibilidade no modo 2.</p>
       <div class="exp"><button class="btn primary" id="verRun">Verificar todas as peças</button><span id="verStatus" class="note"></span></div>
@@ -545,8 +585,100 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', 
    layers: camadas de baixo para cima; em cada camada as linhas vão do fundo para a frente; colunas da esquerda para a direita.
    prims: sólidos convexos — box:[x0,x1,y0,y1,z0,z1] ou prism:{axis,from,to,poly} (polígono convexo nas outras duas coordenadas).
    centros: linhas de centro nas vistas (coordenadas da vista). */
-const EXERCICIOS_BASE = null; /* a lista de peças fica no arquivo exercicios.js */
-const APP_VERSION = '2.2';
+/*<EXERCICIOS>*/
+const B=(...a)=>({box:a}), PR=(axis,from,to,poly)=>({prism:{axis,from,to,poly}});
+const G1='Ficha de vistas (24 peças)', G2='Modelos de cubo, série 1', G3='Modelos de cubo, série 2';
+const G4='Exercício 6 – Perspectivas (12 peças)';
+const EXERCICIOS_BASE = [
+  { id:'l', grupo:'Série básica', nome:'Bloco em L', nivel:'Fácil', layers:[["###","###"],["#..","#.."]] },
+  { id:'t', grupo:'Série básica', nome:'Bloco em T invertido', nivel:'Fácil', layers:[["####","####"],[".##.",".##."],[".##.",".##."]] },
+  { id:'u', grupo:'Série básica', nome:'Bloco com rasgo em U', nivel:'Fácil', layers:[["####","####"],["#..#","#..#"]] },
+  { id:'degraus', grupo:'Série básica', nome:'Degraus', nivel:'Médio', layers:[["###","###","###"],["###","###","..."],["###","...","..."]] },
+  { id:'escada', grupo:'Série básica', nome:'Escada lateral', nivel:'Médio', layers:[["####","####"],["###.","###."],["##..","##.."],["#...","#..."]] },
+  { id:'canto', grupo:'Série básica', nome:'Canto escalonado', nivel:'Médio', layers:[["###","###","###"],["##.","#..","..."],["#..","...","..."]] },
+  { id:'ponte', grupo:'Série básica', nome:'Ponte', nivel:'Médio', layers:[["#.#","#.#"],["###","###"]] },
+  { id:'recorte', grupo:'Série básica', nome:'Bloco com recortes', nivel:'Difícil', layers:[["####","####","####"],["####","####","##.."],["##..","##..","...."]] },
+  { id:'cruz', grupo:'Série básica', nome:'Cruz com espigão', nivel:'Difícil', layers:[[".#.","###",".#."],[".#.",".#.","..."],[".#.","...","..."]] },
+  { id:'canal', grupo:'Série básica', nome:'Parede com canal', nivel:'Difícil', layers:[["###","###","###"],["#.#","#.#","###"],["...","...","###"]] },
+  { id:'moldura', grupo:'Série básica', nome:'Moldura vazada', nivel:'Difícil', layers:[["###","###"],["#.#","#.#"],["###","###"]] },
+  { id:'ap1', grupo:'Exemplos do material', nome:'Cubo com canto rebaixado', nivel:'Médio',
+    layers:[["####","####","####","####"],["####","####","####","####"],["####","####","..##","..##"],["####","####","..##","..##"]] },
+  { id:'ap2', grupo:'Exemplos do material', nome:'Bloco chanfrado', nivel:'Médio',
+    prims:[{ prism:{ axis:'x', from:0, to:4, poly:[[0,0],[4,0],[4,4],[2,4],[0,2]] } }] },
+  { id:'ap3', grupo:'Exemplos do material', nome:'Bloco com rampa', nivel:'Difícil',
+    prims:[{ box:[0,4,0,4,0,2] }, { box:[0,2,2,4,2,4] }, { prism:{ axis:'x', from:2, to:4, poly:[[0,2],[4,2],[4,4]] } }] },
+  { id:'ap4', grupo:'Exemplos do material', nome:'Suporte em L com furo passante', nivel:'Difícil',
+    layers:[
+      ["#####","#####","#####","#####","#####"],
+      ["#####","#####",".....",".....","....."],
+      ["##..#","##..#",".....",".....","....."],
+      ["##..#","##..#",".....",".....","....."],
+      ["#####","#####",".....",".....","....."]],
+    centros:{ front:[[1.5,3,4.5,3],[3,1.5,3,4.5]], left:[[-0.4,3,2.4,3]], top:[[3,2.6,3,5.4]] } },
+  { id:'b1', grupo:'Exemplos do material (2)', nome:'Bloco com rampa lateral e degraus', nivel:'Médio',
+    prims:[{ prism:{ axis:'x', from:0, to:3, poly:[[0,0],[4,0],[4,2]] } }, { box:[3,6,0,2,0,3] }, { box:[3,6,2,4,0,5] }] },
+  { id:'b2', grupo:'Exemplos do material (2)', nome:'Bloco com degrau e rampa', nivel:'Médio',
+    prims:[{ box:[0,3,0,4,0,2] }, { box:[3,6,0,4,0,3] }, { prism:{ axis:'x', from:3, to:6, poly:[[2,3],[4,3],[4,4]] } }] },
+  { id:'b3', grupo:'Exemplos do material (2)', nome:'Bloco com ressalto e rebaixo frontal', nivel:'Médio',
+    layers:[["######","######","######","######"],["######","######","......","......"],["..####","..####","......","......"],["..####","..####","......","......"]] },
+  { id:'b4', grupo:'Exemplos do material (2)', nome:'Bloco em cadeira', nivel:'Fácil',
+    layers:[["#####","#####","#####"],["#####","...##","...##"],["...##","...##","...##"]] },
+  { id:'b5', grupo:'Exemplos do material (2)', nome:'Bloco chanfrado com nervura central', nivel:'Difícil',
+    prims:[{ box:[0,3,1,2,0,3] }, { prism:{ axis:'y', from:0, to:1, poly:[[0,0],[3,0],[3,3],[2,3],[0,1]] } }, { prism:{ axis:'y', from:2, to:3, poly:[[0,0],[3,0],[3,3],[2,3],[0,1]] } }] },
+  { id:'b6', grupo:'Exemplos do material (2)', nome:'Bloco trapezoidal com rasgo', nivel:'Difícil',
+    prims:[{ prism:{ axis:'x', from:0, to:2, poly:[[0,0],[6,0],[6,2],[4,6],[2,6],[0,2]] } }, { prism:{ axis:'x', from:4, to:6, poly:[[0,0],[6,0],[6,2],[4,6],[2,6],[0,2]] } }, { prism:{ axis:'x', from:2, to:4, poly:[[0,0],[6,0],[6,2],[5,4],[1,4],[0,2]] } }] },
+
+ {id:'f01',grupo:G1,nome:'Base com encosto lateral',nivel:'Fácil',prims:[B(0,4,0,7,0,2),B(4,6,0,7,0,5)]},
+ {id:'f02',grupo:G1,nome:'Base com aleta central',nivel:'Fácil',prims:[B(0,5,0,3,0,2),B(2,3,0,3,2,4)]},
+ {id:'f03',grupo:G1,nome:'Base com parede e torre',nivel:'Fácil',prims:[B(0,3,0,2,0,1),B(0,2,2,3,0,3),B(2,3,2,3,0,4)]},
+ {id:'f04',grupo:G1,nome:'Cubo com cunha frontal',nivel:'Difícil',prims:[B(3,6,0,6,0,6),PR('x',0,3,[[0,0],[6,0],[6,6],[3,6]])]},
+ {id:'f05',grupo:G1,nome:'Bloco alto com rampa',nivel:'Médio',prims:[B(3,6,0,6,0,6),PR('x',0,3,[[0,0],[6,0],[6,3],[3,3]])]},
+ {id:'f06',grupo:G1,nome:'Cubo com rebaixo inclinado',nivel:'Difícil',prims:[B(4,6,0,6,0,6),PR('x',0,4,[[0,0],[6,0],[6,6],[4,6],[0,2]])]},
+ {id:'f07',grupo:G1,nome:'Base recortada com cubo',nivel:'Fácil',prims:[B(0,1,1,2,0,1),B(1,3,0,2,0,1),B(2,3,1,2,1,2)]},
+ {id:'f08',grupo:G1,nome:'Base em L com torre escalonada',nivel:'Médio',prims:[B(0,2,2,3,0,1),B(1,2,0,2,0,1),B(2,3,0,1,0,2),B(2,3,1,3,0,3)]},
+ {id:'f09',grupo:G1,nome:'Base com rebaixo e torre escalonada',nivel:'Médio',prims:[B(0,1,1,2,0,1),B(1,2,0,3,0,1),B(2,3,0,1,0,2),B(2,3,1,3,0,3)]},
+ {id:'f10',grupo:G1,nome:'Encosto com rasgo frontal',nivel:'Médio',prims:[B(0,2,0,4,0,2),B(2,4,2,4,0,2),B(4,6,0,4,0,2),B(0,6,4,6,0,5)]},
+ {id:'f11',grupo:G1,nome:'Base vazada com blocos',nivel:'Difícil',prims:[B(0,2,0,2,0,2),B(0,2,4,6,0,2),B(2,4,0,6,0,2),B(4,7,2,6,0,2),B(4,7,0,2,0,3),B(4,7,4,6,2,4)]},
+ {id:'f12',grupo:G1,nome:'Bloco escalonado inclinado',nivel:'Difícil',prims:[PR('x',0,3,[[0,0],[7,0],[7,2],[1,2]]),PR('x',3,5,[[0,0],[7,0],[7,6],[3,6]])]},
+ {id:'f13',grupo:G1,nome:'Bloco com recorte diagonal',nivel:'Difícil',prims:[B(0,8,0,5,0,3),B(0,8,3,5,3,7),PR('z',3,7,[[6,0],[8,0],[8,3],[3,3]])]},
+ {id:'f14',grupo:G1,nome:'Base com bloco chanfrado',nivel:'Médio',prims:[B(0,7,0,5,0,2),PR('x',3,7,[[0,2],[5,2],[5,5],[3,5]])]},
+ {id:'f15',grupo:G1,nome:'Bloco com rampa e degrau',nivel:'Difícil',prims:[B(0,7,5,8,0,5),B(2,5,0,2,0,1),PR('x',2,5,[[2,0],[5,0],[5,5],[2,2]])]},
+ {id:'f16',grupo:G1,nome:'Bloco com canal superior',nivel:'Fácil',prims:[B(0,7,0,5,0,4),B(0,2,0,5,4,6),B(5,7,0,5,4,6)]},
+ {id:'f17',grupo:G1,nome:'Caixa com fundo inclinado',nivel:'Difícil',prims:[B(0,5,0,4,0,1),B(3,5,0,4,1,4),PR('x',0,3,[[2,1],[4,1],[4,4],[3,4]])]},
+ {id:'f18',grupo:G1,nome:'Perfil I assimétrico',nivel:'Médio',prims:[B(0,3,0,6,0,2),B(0,3,2,4,2,4),B(0,3,1,5,4,6)]},
+ {id:'f19',grupo:G1,nome:'Casa sobre base chanfrada',nivel:'Difícil',prims:[PR('x',0,5,[[0,0],[6,0],[6,1],[5,2],[1,2],[0,1]]),PR('x',0,5,[[1,2],[5,2],[5,4],[3,6],[1,4]])]},
+ {id:'f20',grupo:G1,nome:'Bloco com canal lateral',nivel:'Fácil',prims:[B(0,5,0,6,0,2),B(0,5,0,2,2,4),B(0,5,4,6,2,5)]},
+ {id:'f21',grupo:G1,nome:'Telhado com encosto',nivel:'Difícil',prims:[B(0,6,3,5,0,5),PR('y',0,3,[[0,0],[6,0],[6,4],[4,5],[2,5],[0,4]])]},
+ {id:'f22',grupo:G1,nome:'Rampa com cunha',nivel:'Difícil',prims:[PR('x',0,5,[[0,0],[5,0],[5,6],[3,6]]),PR('x',3,5,[[0,0],[1,2],[0,2]])]},
+ {id:'f23',grupo:G1,nome:'Perfil I',nivel:'Fácil',prims:[B(0,3,0,6,0,2),B(0,3,2,4,2,4),B(0,3,0,6,4,6)]},
+ {id:'f24',grupo:G1,nome:'Base com torres escalonadas',nivel:'Médio',prims:[B(0,3,0,6,0,2),B(3,5,0,2,0,6),B(3,5,2,4,0,4),B(3,5,4,6,0,5)]},
+ {id:'s1a',grupo:G2,nome:'Poltrona com degrau',nivel:'Fácil',prims:[B(0,3,0,3,0,1),B(0,3,2,3,1,3),B(2,3,0,2,1,2)]},
+ {id:'s1b',grupo:G2,nome:'Cantoneira com pilar',nivel:'Fácil',prims:[B(0,3,0,3,0,1),B(0,3,2,3,1,3),B(2,3,1,2,1,3)]},
+ {id:'s1c',grupo:G2,nome:'Bloco com ressalto',nivel:'Fácil',prims:[B(0,3,0,3,0,2),B(2,3,0,3,2,3)]},
+ {id:'s1d',grupo:G2,nome:'Cantoneira com escada',nivel:'Médio',prims:[B(0,3,0,3,0,1),B(0,3,2,3,1,3),B(1,3,0,2,1,2),B(1,3,1,2,2,3)]},
+ {id:'s1e',grupo:G2,nome:'Cubo com rebaixo em L',nivel:'Médio',layers:[["###","###","###"],["###","#.#","..#"],["###","#.#","..#"]]},
+ {id:'s1f',grupo:G2,nome:'Cubo com laje em balanço',nivel:'Médio',prims:[B(0,3,0,3,2,3),B(1,3,0,3,0,2)]},
+ {id:'s2a',grupo:G3,nome:'Cubo com cavidade de canto',nivel:'Fácil',layers:[["###","###","###"],["###","..#","..#"],["###","..#","..#"]]},
+ {id:'s2b',grupo:G3,nome:'Bloco com canal em U',nivel:'Fácil',prims:[B(0,3,0,3,0,1),B(0,1,0,3,1,2),B(2,3,0,3,1,2)]},
+ {id:'s2c',grupo:G3,nome:'Cavidade com degrau',nivel:'Médio',layers:[["###","###","###"],["###",".##",".##"],["###","..#","..#"]]},
+ {id:'s2d',grupo:G3,nome:'Bloco em C',nivel:'Fácil',prims:[B(0,3,0,3,0,1),B(0,3,0,3,2,3),B(2,3,0,3,1,2)]},
+ {id:'s2e',grupo:G3,nome:'Cavidade com coluna',nivel:'Médio',prims:[B(0,3,0,3,0,1),B(0,3,2,3,1,3),B(1,2,0,2,1,3)]},
+ {id:'s2f',grupo:G3,nome:'Pilar com canal em L',nivel:'Médio',layers:[["###","###","###"],["###","..#","#.#"],["###","..#","#.#"]]},
+ {id:'p01',grupo:G4,nome:'6.1 – Cantoneira com rampa e parede oblíqua',nivel:'Difícil',prims:[B(0,1,0,1,0,1),B(1,4,0,3,0,1),PR('x',0,1,[[1,0],[3,0],[3,1]]),B(3,4,0,3,0,3),PR('z',1,3,[[2,3],[3,3],[3,1]])]},
+ {id:'p02',grupo:G4,nome:'6.2 – Bloco em C com torre',nivel:'Médio',prims:[B(0,10,0,4,0,2),B(4,10,0,4,2,3),B(4,6,0,4,3,4),B(0,6,0,4,4,6),B(8,10,0,4,3,6)]},
+ {id:'p03',grupo:G4,nome:'6.3 – Bloco com dois degraus',nivel:'Fácil',prims:[B(0,6,0,5,0,2),B(0,6,1,5,2,3),B(1,6,1,5,3,4)]},
+ {id:'p04',grupo:G4,nome:'6.4 – Bloco vazado com canto rebaixado',nivel:'Difícil',prims:[B(0,5,4,5,0,4),B(4,5,0,4,0,4),B(0,1,3,4,0,4),B(3,4,0,1,0,4),B(0,1,0,3,0,3),B(0,3,0,1,0,3)]},
+ {id:'p05',grupo:G4,nome:'6.5 – Bloco com degrau e cunha',nivel:'Médio',prims:[B(0,6,0,6,0,3),B(2,6,0,6,3,4),PR('y',1,6,[[2,4],[6,4],[6,6]])]},
+ {id:'p06',grupo:G4,nome:'6.6 – Bloco com plano inclinado entre paredes',nivel:'Difícil',prims:[PR('x',0,8,[[0,0],[6,0],[6,5],[0,2]]),B(0,2,4,6,0,5),B(6,8,0,6,0,5)]},
+ {id:'p07',grupo:G4,nome:'6.7 – Base com encosto em T',nivel:'Médio',prims:[B(0,7,1,4,0,1),B(2,5,0,1,0,1),B(0,7,3,4,1,3),B(2,5,3,4,3,4)]},
+ {id:'p08',grupo:G4,nome:'6.8 – Bloco com túneis cruzados e furo central',nivel:'Difícil',prims:[B(0,2,0,2,0,4),B(4,6,0,2,0,4),B(0,2,4,6,0,4),B(4,6,4,6,0,4),B(2,4,0,2,2,4),B(2,4,4,6,2,4),B(0,2,2,4,2,4),B(4,6,2,4,2,4)]},
+ {id:'p09',grupo:G4,nome:'6.9 – Bloco chanfrado com rasgo lateral',nivel:'Médio',prims:[PR('y',0,6,[[0,0],[4,0],[4,4],[2,4],[0,2]]),B(4,7,0,1,0,2),B(4,7,5,6,0,2),B(4,6,1,5,0,2)]},
+ {id:'p10',grupo:G4,nome:'6.10 – Bloco com canal e rebaixos',nivel:'Médio',prims:[B(0,8,0,4,0,2),B(0,2,0,1,2,4),B(6,8,0,1,2,4),B(2,6,0,1,2,3),B(0,2,3,4,2,4),B(6,8,3,4,2,4),B(2,6,3,4,2,3)]},
+ {id:'p11',grupo:G4,nome:'6.11 – Coluna com rampa',nivel:'Fácil',prims:[B(0,6,0,4,0,2),B(4,6,0,4,2,8),PR('y',0,4,[[2,2],[4,2],[4,6]])]},
+ {id:'p12',grupo:G4,nome:'6.12 – Bloco com furos passantes cruzados',nivel:'Difícil',prims:[B(0,6,0,6,0,1),B(0,6,0,2,1,5),B(0,6,4,6,1,5),B(0,6,0,6,5,6),B(0,1,0,6,6,8),B(5,6,0,6,6,8),B(0,6,0,6,8,9)]}
+];
+/*</EXERCICIOS>*/
+const APP_VERSION = '2.3.2';
 const EXERCISES = [], BAD_EXERCISES = [];
 (() => {
   const src = Array.isArray(window.ISO_EXERCICIOS) ? window.ISO_EXERCICIOS : (Array.isArray(EXERCICIOS_BASE) ? EXERCICIOS_BASE : []);
@@ -1814,7 +1946,7 @@ async function copyText(text, okMsg){
   ta.remove(); toast(ok ? okMsg : 'Não foi possível copiar automaticamente. Selecione o texto e copie com Ctrl+C.');
 }
 function profTab(t){
-  for (const [b, sec] of [['ptabLink', 'pLink'], ['ptabEd', 'pEd'], ['ptabVer', 'pVer'], ['ptabAc', 'pAc']]){ $('#' + b).setAttribute('aria-selected', b === t); $('#' + sec).hidden = b !== t; }
+  for (const [b, sec] of [['ptabLink', 'pLink'], ['ptabEd', 'pEd'], ['ptabPv', 'pPv'], ['ptabVer', 'pVer'], ['ptabAc', 'pAc']]){ $('#' + b).setAttribute('aria-selected', b === t); $('#' + sec).hidden = b !== t; }
   if (t === 'ptabEd') edRender();
 }
 $('#ptabLink').onclick = () => profTab('ptabLink');
@@ -2079,6 +2211,314 @@ $('#verRun').onclick = () => {
   };
   step();
 };
+
+/* ===================== Prova em PDF ===================== */
+const PV_KEY = 'iso-prova-cfg';
+const PV_INSTR = 'Use lápis, régua e borracha. Desenhe sobre as malhas, iniciando pelo ponto marcado. Na perspectiva isométrica, represente apenas as arestas visíveis. Nas vistas ortográficas (1º diedro), use linha contínua para arestas visíveis e tracejada para arestas invisíveis. Cada quadrado das vistas ou das faces da perspectiva corresponde a 1 módulo da malha de resposta.';
+const PV = { q:{}, order:[] };
+try { const c = JSON.parse(localStorage.getItem(PV_KEY) || 'null'); if (c && c.q){ PV.q = c.q; PV.order = c.order || Object.keys(c.q); PV.cfg = c.cfg; } } catch (e) {}
+function pvSave(){ try { localStorage.setItem(PV_KEY, JSON.stringify({ q:PV.q, order:PV.order, cfg:pvCfg() })); } catch (e) {} }
+function pvCfg(){ return { titulo:$('#pvTitulo').value, turma:$('#pvTurma').value, data:$('#pvData').value, total:$('#pvTotal').value, instr:$('#pvInstr').value, versao:$('#pvVersao').value, porPag:$('#pvPorPag').value, nomes:$('#pvNomes').checked, malha:$('#pvMalha').checked }; }
+function pvInit(){
+  if (pvInit.done) return; pvInit.done = true;
+  const c = PV.cfg || {};
+  $('#pvTitulo').value = c.titulo || 'Avaliação de Desenho Técnico: perspectiva isométrica e vistas ortográficas';
+  $('#pvTurma').value = c.turma || ''; $('#pvData').value = c.data || ''; $('#pvTotal').value = c.total || 10;
+  $('#pvInstr').value = c.instr || PV_INSTR; $('#pvVersao').value = c.versao || '';
+  $('#pvNomes').checked = !!c.nomes; $('#pvPorPag').value = c.porPag || '1'; $('#pvMalha').checked = c.malha !== false;
+  for (const id of ['pvTitulo', 'pvTurma', 'pvData', 'pvTotal', 'pvInstr', 'pvVersao', 'pvPorPag', 'pvNomes', 'pvMalha']) $('#' + id).addEventListener('change', () => { pvSave(); pvInfo(); });
+}
+function pvItems(){
+  const ids = new Set(EXERCISES.map(e => e.id));
+  PV.order = PV.order.filter(id => ids.has(id) && PV.q[id]);
+  for (const id of Object.keys(PV.q)) if (!ids.has(id)) delete PV.q[id];
+  return PV.order.map(id => ({ ex:EXERCISES.find(e => e.id === id), tipo:PV.q[id] }));
+}
+function pvBuildList(){
+  const box = $('#pvList'); box.innerHTML = '';
+  for (const g of [...new Set(EXERCISES.map(e => e.grupo))]){
+    const h = document.createElement('h4'); h.textContent = g; box.appendChild(h);
+    EXERCISES.forEach((e, i) => {
+      if (e.grupo !== g) return;
+      const row = document.createElement('label'); row.className = 'pvrow';
+      const sel = document.createElement('select'); sel.className = 'txt';
+      const noOrto = ORTO[e.id] === 'X';
+      sel.innerHTML = `<option value="">—</option><option value="iso">Desenhar a perspectiva</option><option value="orto"${noOrto ? ' disabled' : ''}>Desenhar as vistas${noOrto ? ' (indisponível)' : ''}</option>`;
+      sel.value = PV.q[e.id] || '';
+      sel.onchange = () => {
+        if (sel.value){ if (!PV.q[e.id]) PV.order.push(e.id); PV.q[e.id] = sel.value; }
+        else { delete PV.q[e.id]; PV.order = PV.order.filter(x => x !== e.id); }
+        row.classList.toggle('on', !!sel.value); pvSave(); pvInfo();
+      };
+      row.classList.toggle('on', !!sel.value);
+      const sp = document.createElement('span'); sp.textContent = `${i + 1}. ${e.nome}`;
+      row.appendChild(sp); row.appendChild(sel); box.appendChild(row);
+    });
+  }
+  pvInfo();
+}
+function pvInfo(){
+  const it = pvItems(); const n = it.length;
+  const tot = Math.max(0, +$('#pvTotal').value || 0);
+  const ol = $('#pvOrder');
+  ol.innerHTML = it.map((q, k) => `<li><span>${esc(q.ex.nome)} <em>(${q.tipo === 'iso' ? 'perspectiva' : 'vistas'})</em></span><span class="pvbtns"><button class="btn" data-k="${k}" data-d="-1" aria-label="Subir"${k ? '' : ' disabled'}>↑</button><button class="btn" data-k="${k}" data-d="1" aria-label="Descer"${k < n - 1 ? '' : ' disabled'}>↓</button></span></li>`).join('');
+  ol.querySelectorAll('button').forEach(b => b.onclick = e => { e.preventDefault(); const k = +b.dataset.k, d = +b.dataset.d; const o = PV.order; [o[k], o[k + d]] = [o[k + d], o[k]]; pvSave(); pvInfo(); });
+  const pp = +$('#pvPorPag').value || 1;
+  $('#pvInfo').textContent = n ? `${n} questão(ões) em ${Math.ceil(n / pp)} folha(s); ${fmtPts(tot / n)} ponto(s) cada.` : 'Escolha as peças e o tipo de cada questão na lista ao lado.';
+  $('#pvGen').disabled = !n; $('#pvGab').disabled = !n;
+}
+const fmtPts = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
+function pvShuffle(arr, seedStr){
+  let h = 2166136261; for (const ch of seedStr) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
+}
+/* recorte de segmento (Liang-Barsky) */
+function clipSeg(x1, y1, x2, y2, r){
+  let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - r.x0], [dx, r.x1 - x1], [-dy, y1 - r.y0], [dy, r.y1 - y1]]){
+    if (p === 0){ if (q < 0) return null; continue; }
+    const t = q / p; if (p < 0){ if (t > t1) return null; if (t > t0) t0 = t; } else { if (t < t0) return null; if (t < t1) t1 = t; }
+  }
+  return [x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy];
+}
+function pvStartMark(doc, x, y, lab){
+  doc.setDrawColor(0); doc.setFillColor(0); doc.setLineWidth(0.35); doc.setLineDashPattern([], 0);
+  doc.circle(x, y, 1.1, 'F'); doc.circle(x, y, 2.2, 'S');
+  if (lab){ doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(0); doc.text(latin(lab), x + 2.8, y + 3.2); }
+}
+/* vistas dadas (questão de perspectiva) */
+function pvDrawViews(doc, m, sol, ex, X0, Y0, AW, AH){
+  const gap = 1.6, lab = 1.4;
+  const totW = m.W + gap + Math.max(m.D, 6), totH = lab + m.H + gap + lab + m.D;
+  const U = Math.min(8, AW / totW, AH / totH);
+  const ox0 = X0 + (AW - totW * U) / 2;
+  const pos = { front:[0, lab, m.W, m.H], left:[m.W + gap, lab, m.D, m.H], top:[0, lab + m.H + gap + lab, m.W, m.D] };
+  const names = { front:'Vista frontal', left:'Vista lateral esquerda', top:'Vista superior' };
+  const L = (x1, y1, x2, y2) => doc.line(x1, y1, x2, y2);
+  // linhas de chamada
+  doc.setDrawColor(150); doc.setLineWidth(0.15); doc.setLineDashPattern([2.4, 0.8, 0.5, 0.8], 0);
+  const [, fy] = pos.front, [lx] = pos.left, [, ty] = pos.top;
+  const PX = a => ox0 + a * U, PY = b => Y0 + b * U;
+  L(PX(m.W) + 1, PY(fy), PX(lx) - 1, PY(fy)); L(PX(m.W) + 1, PY(fy + m.H), PX(lx) - 1, PY(fy + m.H));
+  L(PX(0), PY(fy + m.H) + 1, PX(0), PY(ty) - 1); L(PX(m.W), PY(fy + m.H) + 1, PX(m.W), PY(ty) - 1);
+  for (const kind of ['front', 'left', 'top']){
+    const [ox, oy, A, B] = pos[kind];
+    const X = a => PX(ox + a), Y = b => PY(oy + B - b);
+    doc.setLineDashPattern([], 0); doc.setDrawColor(200); doc.setLineWidth(0.12);
+    for (let a = 0; a <= A; a++) L(X(a), Y(0), X(a), Y(B));
+    for (let b = 0; b <= B; b++) L(X(0), Y(b), X(A), Y(b));
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.3); doc.setLineDashPattern([1.6, 1], 0);
+    sol.views[kind].hid.forEach(k => { const [a1, b1, a2, b2] = pe(k); L(X(a1), Y(b1), X(a2), Y(b2)); });
+    doc.setLineWidth(0.6); doc.setLineDashPattern([], 0);
+    sol.views[kind].vis.forEach(k => { const [a1, b1, a2, b2] = pe(k); L(X(a1), Y(b1), X(a2), Y(b2)); });
+    doc.setLineWidth(0.2); doc.setLineDashPattern([3, 0.8, 0.5, 0.8], 0);
+    for (const c of (ex.centros && ex.centros[kind]) || []) L(X(c[0]), Y(c[1]), X(c[2]), Y(c[3]));
+    doc.setLineDashPattern([], 0);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(60); doc.text(latin(names[kind]), X(0), PY(oy) - 1.6);
+  }
+  return totH * U;
+}
+/* perspectiva dada (questão de vistas) */
+function pvDrawPersp(doc, model, edges, X0, Y0, AW, AH, malha, cap){
+  let umin = Infinity, umax = -Infinity, tmin = Infinity, tmax = -Infinity;
+  for (const k of edges){ const [a, b, c, d] = pe(k); umin = Math.min(umin, a, c); umax = Math.max(umax, a, c); tmin = Math.min(tmin, b, d); tmax = Math.max(tmax, b, d); }
+  const capH = cap ? 5 : 0;
+  const sc = Math.min(9, AW / ((umax - umin) * C), (AH - capH) / ((tmax - tmin) / 2));
+  const w = (umax - umin) * C * sc, h = (tmax - tmin) / 2 * sc;
+  const ox = X0 + (AW - w) / 2, oy = Y0 + capH;
+  const P = (u, t) => [ox + (u - umin) * C * sc, oy + (tmax - t) * sc / 2];
+  if (cap){ doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(60); doc.text(latin(cap), X0 + AW / 2, Y0 + 3, { align:'center' }); }
+  doc.setLineDashPattern([], 0);
+  if (malha){
+    doc.setDrawColor(165); doc.setLineWidth(0.12);
+    for (const [A, B] of faceGrid(model)){ const p = P(A[0] - A[1], A[0] + A[1] + 2 * A[2]), q = P(B[0] - B[1], B[0] + B[1] + 2 * B[2]); doc.line(p[0], p[1], q[0], q[1]); }
+  }
+  doc.setDrawColor(0); doc.setLineWidth(0.55);
+  for (const k of edges){ const [a, b, c, d] = pe(k); const p = P(a, b), q = P(c, d); doc.line(p[0], p[1], q[0], q[1]); }
+  return h + capH;
+}
+/* malha isométrica de resposta */
+function pvIsoAnswer(doc, sol, X0, Y0, AW, AH, gab){
+  let umin = Infinity, umax = -Infinity, tmin = Infinity, tmax = -Infinity;
+  for (const k of sol.edges){ const [a, b, c, d] = pe(k); umin = Math.min(umin, a, c); umax = Math.max(umax, a, c); tmin = Math.min(tmin, b, d); tmax = Math.max(tmax, b, d); }
+  const S = Math.max(2.5, Math.min(10, AW / ((umax - umin + 3) * C), AH / ((tmax - tmin) / 2 + 3)));
+  const OX = X0 + AW / 2 - ((umin + umax) / 2) * C * S, OY = Y0 + AH / 2 + ((tmin + tmax) / 2) * S / 2;
+  const P = (u, t) => [OX + u * C * S, OY - t * S / 2];
+  const r = { x0:X0, y0:Y0, x1:X0 + AW, y1:Y0 + AH };
+  doc.setLineDashPattern([], 0); doc.setDrawColor(185); doc.setLineWidth(0.13);
+  const u0 = Math.floor((X0 - OX) / (C * S)) - 1, u1 = Math.ceil((X0 + AW - OX) / (C * S)) + 1;
+  for (let u = u0; u <= u1; u++){ const x = OX + u * C * S; if (x >= X0 && x <= X0 + AW) doc.line(x, Y0, x, Y0 + AH); }
+  const tTop = (OY - Y0) * 2 / S, tBot = (OY - Y0 - AH) * 2 / S;
+  const span = u1 - u0 + 2;
+  for (let k = Math.floor(tBot - span) - 2; k <= Math.ceil(tTop + span) + 2; k++){
+    if (((k % 2) + 2) % 2) continue;
+    for (const sgn of [1, -1]){
+      const a = P(u0 - 1, sgn * (u0 - 1) + k), b = P(u1 + 1, sgn * (u1 + 1) + k);
+      const cs = clipSeg(a[0], a[1], b[0], b[1], r); if (cs) doc.line(...cs);
+    }
+  }
+  doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(X0, Y0, AW, AH);
+  if (gab){ doc.setLineWidth(0.7); for (const k of sol.edges){ const [a, b, c, d] = pe(k); const p = P(a, b), q = P(c, d); doc.line(p[0], p[1], q[0], q[1]); } }
+  const [sx, sy] = P(sol.start[0], sol.start[1]); pvStartMark(doc, sx, sy, 'Início');
+}
+/* quadros das vistas de resposta */
+function pvOrtoAnswer(doc, m, sol, X0, Y0, AW, AH, gab){
+  const R = Math.max(m.W, m.D, m.H) + 2, gap = 2;
+  const GW = 1 + R + gap + R + 1, GH = GW;
+  const s = Math.max(2.5, Math.min(9, AW / GW, AH / GH));
+  const gx0 = X0 + (AW - GW * s) / 2, gy0 = Y0 + (AH - GH * s) / 2;
+  const nx = Math.floor((gx0 - X0) / s), ny = Math.floor((gy0 - Y0) / s);
+  const bx = gx0 - nx * s, by = gy0 - ny * s;
+  doc.setLineDashPattern([], 0); doc.setDrawColor(195); doc.setLineWidth(0.12);
+  for (let x = bx; x <= X0 + AW + 1e-6; x += s) doc.line(x, Y0, x, Y0 + AH);
+  for (let y = by; y <= Y0 + AH + 1e-6; y += s) doc.line(X0, y, X0 + AW, y);
+  doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(X0, Y0, AW, AH);
+  const frames = { front:[1, 1], left:[1 + R + gap, 1], top:[1, 1 + R + gap] };
+  const origin = { front:[2, R], left:[R + gap + 2, R], top:[2, 2 * R + gap] };
+  const G = (gx, gy) => [gx0 + gx * s, gy0 + gy * s];
+  const names = { front:'Vista frontal', left:'Vista lateral esquerda', top:'Vista superior' };
+  for (const k of ['front', 'left', 'top']){
+    const [fx, fy] = G(...frames[k]);
+    doc.setDrawColor(110); doc.setLineWidth(0.25); doc.setLineDashPattern([1.5, 1.2], 0); doc.rect(fx, fy, R * s, R * s); doc.setLineDashPattern([], 0);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(60); doc.text(latin(names[k]), fx + 1, fy + 3.6);
+    if (gab){
+      const L = key => { const [a1, b1, a2, b2] = pe(key); const p = G(origin[k][0] + a1, origin[k][1] - b1), q = G(origin[k][0] + a2, origin[k][1] - b2); doc.line(p[0], p[1], q[0], q[1]); };
+      doc.setDrawColor(0); doc.setLineWidth(0.35); doc.setLineDashPattern([1.6, 1], 0); sol.views[k].hid.forEach(L);
+      doc.setLineWidth(0.7); doc.setLineDashPattern([], 0); sol.views[k].vis.forEach(L);
+    }
+    const [ox, oy] = G(...origin[k]); pvStartMark(doc, ox, oy, '');
+  }
+}
+function buildProva(gab){
+  const { jsPDF } = window.jspdf;
+  const cfg = pvCfg(); let items = pvItems();
+  if (cfg.versao) items = pvShuffle(items, cfg.versao + '|' + items.map(q => q.ex.id).join(','));
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const W = 210, H = 297, M = 13, n = items.length;
+  const pts = n ? (Math.max(0, +cfg.total || 0) / n) : 0;
+  const txt = (s, x, y, o) => doc.text(latin(s), x, y, o);
+  const vLab = cfg.versao ? `Versão ${cfg.versao}` : '';
+  const per = Math.max(1, Math.min(3, +cfg.porPag || 1));
+  const header = first => {
+    let y = M; doc.setTextColor(0);
+    if (first){
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13.5);
+      const tl = doc.splitTextToSize(latin(cfg.titulo + (gab ? ' - GABARITO' : '')), W - 2 * M - (vLab ? 24 : 0));
+      doc.text(tl, M, y + 4); if (vLab){ doc.setFontSize(11); txt(vLab, W - M, y + 4, { align:'right' }); }
+      y += 4 + tl.length * 5.6;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(70);
+      txt('Desenho Técnico - Agronomia - Universidade Federal do Tocantins (UFT), Câmpus Universitário de Gurupi', M, y);
+      y += 4.4; txt(`Professor responsável: Jacinto Pereira Santos${cfg.turma ? '   |   Turma: ' + cfg.turma : ''}`, M, y); y += 4;
+      doc.setTextColor(0); doc.setDrawColor(0); doc.setLineWidth(0.3);
+      doc.rect(M, y, W - 2 * M, 15);
+      doc.line(M, y + 7.5, W - M, y + 7.5); doc.line(M + 128, y, M + 128, y + 15); doc.line(M + 158, y + 7.5, M + 158, y + 15);
+      doc.setFontSize(8.5);
+      txt('Nome:', M + 1.5, y + 3.4); txt('Matrícula:', M + 129.5, y + 3.4);
+      txt('Data:', M + 1.5, y + 10.9); txt('Assinatura:', M + 40, y + 10.9);
+      txt(`Nota (valor ${fmtPts(+cfg.total || 0)}):`, M + 129.5, y + 10.9);
+      if (cfg.data){ const [yy, mm, dd] = cfg.data.split('-'); doc.setFontSize(10); txt(`${dd}/${mm}/${yy}`, M + 11, y + 13); }
+      y += 19;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); txt('Instruções', M, y); y += 4;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.6);
+      const il = doc.splitTextToSize(latin(cfg.instr), W - 2 * M); doc.text(il, M, y); y += il.length * 3.7 + 1;
+    } else {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(70);
+      txt(doc.splitTextToSize(latin(cfg.titulo), W - 2 * M - (vLab ? 22 : 0))[0], M, y + 2);
+      if (vLab) txt(vLab, W - M, y + 2, { align:'right' });
+      doc.setTextColor(0); txt('Nome: ____________________________________________', M, y + 8); y += 11;
+    }
+    return y;
+  };
+  const drawQ = (q, i, X0, Y0, AW, AH, compact) => {
+    const bottom = Y0 + AH;
+    doc.setDrawColor(0); doc.setLineWidth(0.4); doc.setLineDashPattern([], 0); doc.line(X0, Y0, X0 + AW, Y0);
+    let y = Y0 + 5;
+    const m = buildModel(q.ex), sol = solve(m);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(compact ? 10 : 11); doc.setTextColor(0);
+    txt(`Questão ${i + 1}  (${fmtPts(pts)} ponto${pts === 1 ? '' : 's'})${cfg.nomes ? ' - ' + q.ex.nome : ''}`, X0, y); y += compact ? 4.2 : 5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(compact ? 8.4 : 9.2);
+    const st = compact
+      ? (q.tipo === 'iso'
+        ? 'Com base nas vistas (1º diedro), desenhe a perspectiva isométrica na malha, iniciando pelo ponto indicado. Represente apenas as arestas visíveis. 1 quadrado das vistas = 1 módulo da malha.'
+        : 'Com base na perspectiva, desenhe as vistas frontal, lateral esquerda e superior nos quadros (1º diedro), iniciando cada uma pelo ponto marcado. Arestas invisíveis tracejadas. 1 quadrinho das faces = 1 quadrado da malha.')
+      : (q.tipo === 'iso'
+        ? 'Com base nas vistas ortográficas (1º diedro), desenhe a perspectiva isométrica da peça na malha de resposta, iniciando pelo ponto indicado, que corresponde ao vértice inferior da peça mais próximo do observador. Represente apenas as arestas visíveis. Cada quadrado das vistas corresponde a 1 módulo da malha isométrica.'
+        : 'Com base na perspectiva isométrica, desenhe as vistas frontal, lateral esquerda e superior nos quadros indicados (1º diedro), iniciando cada vista pelo ponto marcado, que corresponde ao seu canto inferior esquerdo. Use linha contínua para as arestas visíveis e tracejada para as invisíveis. Cada quadrinho das faces da perspectiva corresponde a 1 quadrado da malha.');
+    const sl = doc.splitTextToSize(latin(st), AW); doc.text(sl, X0, y); y += sl.length * (compact ? 3.5 : 3.9) + (compact ? 1.5 : 3);
+    const persp = (x, yy, w, h) => {
+      if (sol.orto === 'FR'){
+        const rm = rotModel(m), re = solve(rm).edges;
+        if (compact){
+          const h1 = pvDrawPersp(doc, m, sol.edges, x, yy, w, h / 2 - 2, cfg.malha, 'Perspectiva isométrica');
+          pvDrawPersp(doc, rm, re, x, yy + h1 + 4, w, h / 2 - 2, cfg.malha, 'Vista de trás (peça girada 180°)');
+          return h;
+        }
+        const hw = (w - 10) / 2;
+        return Math.max(pvDrawPersp(doc, m, sol.edges, x, yy, hw, h, cfg.malha, 'Perspectiva isométrica'),
+          pvDrawPersp(doc, rm, re, x + hw + 10, yy, hw, h, cfg.malha, 'Vista de trás (peça girada 180°)'));
+      }
+      return pvDrawPersp(doc, m, sol.edges, x, yy, w, h, cfg.malha, '');
+    };
+    if (compact){
+      const gw = AW * (q.tipo === 'iso' ? 0.4 : 0.36), ax = X0 + gw + 5, aw = AW - gw - 5, ah = bottom - y;
+      if (q.tipo === 'iso') pvDrawViews(doc, m, sol, q.ex, X0, y + 3, gw, ah - 3);
+      else persp(X0, y, gw, ah);
+      if (q.tipo === 'iso') pvIsoAnswer(doc, sol, ax, y, aw, ah, gab);
+      else pvOrtoAnswer(doc, m, sol, ax, y, aw, ah, gab);
+      return;
+    }
+    const avail = bottom - y;
+    let gh;
+    if (q.tipo === 'iso') gh = pvDrawViews(doc, m, sol, q.ex, X0, y + 3, AW, Math.min(avail * 0.4, 84) - 3);
+    else gh = persp(X0, y, AW, Math.min(avail * 0.34, 72));
+    y += gh + 6;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(0);
+    txt(q.tipo === 'iso' ? 'Resposta: perspectiva isométrica' : 'Resposta: vistas ortográficas (1º diedro)', X0, y); y += 2;
+    if (q.tipo === 'iso') pvIsoAnswer(doc, sol, X0, y, AW, bottom - y, gab);
+    else pvOrtoAnswer(doc, m, sol, X0, y, AW, bottom - y, gab);
+  };
+  let yTop = 0, slotH = 0;
+  items.forEach((q, i) => {
+    const k = i % per;
+    if (!k){ if (i) doc.addPage(); yTop = header(i === 0) + 1; slotH = (H - M - 7 - yTop) / per; }
+    drawQ(q, i, M, yTop + k * slotH, W - 2 * M, slotH - (per > 1 ? 4 : 0), per > 1);
+  });
+  const np = doc.getNumberOfPages();
+  for (let i = 1; i <= np; i++){
+    doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(130);
+    txt(`Página ${i} de ${np}${vLab ? ' - ' + vLab : ''}${gab ? ' - GABARITO' : ''}`, W - M, H - 6, { align:'right' });
+    txt(`Isométrica v${APP_VERSION}`, M, H - 6);
+  }
+  return doc.output('blob');
+}
+async function pvExport(gab){
+  if (!pvItems().length){ toast('Escolha pelo menos uma questão.'); return; }
+  let ok = !!(window.jspdf && window.jspdf.jsPDF);
+  if (!ok){ toast('Carregando o gerador de PDF...'); ok = await ensureJsPdf(); }
+  if (!ok){ toast('O gerador de PDF não carregou. Verifique a conexão.'); return; }
+  let blob; try { blob = buildProva(gab); } catch (e){ console.error(e); toast('Erro ao montar o PDF: ' + e.message); return; }
+  const v = $('#pvVersao').value;
+  const name = `${gab ? 'gabarito' : 'prova'}-isometrica${v ? '-versao-' + v.toLowerCase() : ''}.pdf`;
+  if (!downloadsApi && downloadsState === 'pending' && inClaude){ downloadsApi = await claudeUse('downloads', 5000); downloadsState = downloadsApi ? 'ready' : 'unavailable'; updateExportNote(); }
+  if (!downloadsApi){
+    if (!inClaude && browserDownload(name, blob)){ toast(`${gab ? 'Gabarito' : 'Prova'} salvo: ${name}`); return; }
+    toast('O download não está disponível nesta visualização. Abra o aplicativo pelo link do GitHub para gerar a prova.'); return;
+  }
+  try { await downloadsApi.save({ filename:name, data:blob }); toast(`${gab ? 'Gabarito' : 'Prova'} salvo: ${name}`); }
+  catch (e){ const c = e && e.code; toast(c === 'declined' ? 'Download cancelado.' : c === 'rate_limited' ? 'Já há uma confirmação de download aberta.' : 'Falha ao salvar: ' + (c || (e && e.message) || 'erro')); }
+}
+$('#pvGen').onclick = () => pvExport(false);
+$('#pvGab').onclick = () => pvExport(true);
+$('#pvClear').onclick = () => { PV.q = {}; PV.order = []; pvSave(); pvBuildList(); };
+$('#pvRandom').onclick = () => {
+  const n = Math.max(1, Math.min(20, +$('#pvRandN').value || 4));
+  const pool = EXERCISES.filter(e => !PV.q[e.id]); const pick = pvShuffle(pool, String(Date.now())).slice(0, n);
+  pick.forEach((e, k) => { const t = ORTO[e.id] === 'X' || k % 2 === 0 ? 'iso' : 'orto'; PV.q[e.id] = t; PV.order.push(e.id); });
+  pvSave(); pvBuildList();
+};
+$('#ptabPv').onclick = () => { pvInit(); pvBuildList(); profTab('ptabPv'); };
 
 /* ===================== Relatório ===================== */
 let downloadsApi = null, downloadsState = 'pending';
@@ -2487,6 +2927,10 @@ for (let i = EXERCISES.length - 1; i >= 0; i--){
   catch (err){ BAD_EXERCISES.push(`${e.nome || e.id}: geometria inválida (${err.message})`); EXERCISES.splice(i, 1); }
 }
 $('#appVer').textContent = APP_VERSION;
+if (document.querySelector('script[src="exercicios.js"]') && !Array.isArray(window.ISO_EXERCICIOS)){
+  const w = $('#exWarn'); w.hidden = false;
+  w.innerHTML = '<b>O arquivo exercicios.js não foi encontrado na pasta do aplicativo ou tem um erro de digitação.</b> Está sendo usada a lista de peças interna. Para usar as suas peças e a senha do painel, coloque o exercicios.js na mesma pasta do index.html.';
+}
 if (BAD_EXERCISES.length){
   const w = $('#exWarn'); w.hidden = false;
   w.innerHTML = `<b>${BAD_EXERCISES.length} peça${BAD_EXERCISES.length > 1 ? 's' : ''} com erro de cadastro ${BAD_EXERCISES.length > 1 ? 'foram' : 'foi'} ignorada${BAD_EXERCISES.length > 1 ? 's' : ''}.</b> ${BAD_EXERCISES.map(esc).join(' ')}`;
