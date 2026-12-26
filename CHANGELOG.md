@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 2.3.3 (dezembro de 2026)
+- Prova em PDF: retirada a marcação do ponto inicial na perspectiva e nas vistas; enunciados e instruções ajustados.
+
 ## 2.3.2 (dezembro de 2026)
 - Lista de peças também embutida no `index.html`: se o `exercicios.js` faltar ou tiver erro, o aplicativo abre com a lista interna e mostra um aviso, em vez de parar.
 

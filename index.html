@@ -520,7 +520,7 @@ textarea.txt{ resize:vertical; }
       </div>
     </section>
     <section id="pPv" hidden>
-      <p class="note" style="margin-top:0">Monte uma avaliação impressa: o aluno desenha à mão sobre as malhas, como no aplicativo. Cada questão ocupa uma página, com a figura dada (vistas ou perspectiva) e a malha de resposta com o ponto inicial. O gabarito sai em arquivo separado, com a solução desenhada.</p>
+      <p class="note" style="margin-top:0">Monte uma avaliação impressa: o aluno desenha à mão sobre as malhas, como no aplicativo. Cada questão traz a figura dada (vistas ou perspectiva) e a malha de resposta. O gabarito sai em arquivo separado, com a solução desenhada.</p>
       <div class="pgrid">
         <div>
           <div class="frm" style="grid-template-columns:1fr">
@@ -678,7 +678,7 @@ const EXERCICIOS_BASE = [
  {id:'p12',grupo:G4,nome:'6.12 – Bloco com furos passantes cruzados',nivel:'Difícil',prims:[B(0,6,0,6,0,1),B(0,6,0,2,1,5),B(0,6,4,6,1,5),B(0,6,0,6,5,6),B(0,1,0,6,6,8),B(5,6,0,6,6,8),B(0,6,0,6,8,9)]}
 ];
 /*</EXERCICIOS>*/
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.3.3';
 const EXERCISES = [], BAD_EXERCISES = [];
 (() => {
   const src = Array.isArray(window.ISO_EXERCICIOS) ? window.ISO_EXERCICIOS : (Array.isArray(EXERCICIOS_BASE) ? EXERCICIOS_BASE : []);
@@ -2214,7 +2214,8 @@ $('#verRun').onclick = () => {
 
 /* ===================== Prova em PDF ===================== */
 const PV_KEY = 'iso-prova-cfg';
-const PV_INSTR = 'Use lápis, régua e borracha. Desenhe sobre as malhas, iniciando pelo ponto marcado. Na perspectiva isométrica, represente apenas as arestas visíveis. Nas vistas ortográficas (1º diedro), use linha contínua para arestas visíveis e tracejada para arestas invisíveis. Cada quadrado das vistas ou das faces da perspectiva corresponde a 1 módulo da malha de resposta.';
+const PV_INSTR_OLD = 'Use lápis, régua e borracha. Desenhe sobre as malhas, iniciando pelo ponto marcado.';
+const PV_INSTR = 'Use lápis, régua e borracha. Desenhe sobre as malhas de resposta. Na perspectiva isométrica, represente apenas as arestas visíveis. Nas vistas ortográficas (1º diedro), use linha contínua para arestas visíveis e tracejada para arestas invisíveis. Cada quadrado das vistas ou das faces da perspectiva corresponde a 1 módulo da malha de resposta.';
 const PV = { q:{}, order:[] };
 try { const c = JSON.parse(localStorage.getItem(PV_KEY) || 'null'); if (c && c.q){ PV.q = c.q; PV.order = c.order || Object.keys(c.q); PV.cfg = c.cfg; } } catch (e) {}
 function pvSave(){ try { localStorage.setItem(PV_KEY, JSON.stringify({ q:PV.q, order:PV.order, cfg:pvCfg() })); } catch (e) {} }
@@ -2224,7 +2225,7 @@ function pvInit(){
   const c = PV.cfg || {};
   $('#pvTitulo').value = c.titulo || 'Avaliação de Desenho Técnico: perspectiva isométrica e vistas ortográficas';
   $('#pvTurma').value = c.turma || ''; $('#pvData').value = c.data || ''; $('#pvTotal').value = c.total || 10;
-  $('#pvInstr').value = c.instr || PV_INSTR; $('#pvVersao').value = c.versao || '';
+  $('#pvInstr').value = c.instr && !c.instr.startsWith(PV_INSTR_OLD) ? c.instr : PV_INSTR; $('#pvVersao').value = c.versao || '';
   $('#pvNomes').checked = !!c.nomes; $('#pvPorPag').value = c.porPag || '1'; $('#pvMalha').checked = c.malha !== false;
   for (const id of ['pvTitulo', 'pvTurma', 'pvData', 'pvTotal', 'pvInstr', 'pvVersao', 'pvPorPag', 'pvNomes', 'pvMalha']) $('#' + id).addEventListener('change', () => { pvSave(); pvInfo(); });
 }
@@ -2361,7 +2362,6 @@ function pvIsoAnswer(doc, sol, X0, Y0, AW, AH, gab){
   }
   doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(X0, Y0, AW, AH);
   if (gab){ doc.setLineWidth(0.7); for (const k of sol.edges){ const [a, b, c, d] = pe(k); const p = P(a, b), q = P(c, d); doc.line(p[0], p[1], q[0], q[1]); } }
-  const [sx, sy] = P(sol.start[0], sol.start[1]); pvStartMark(doc, sx, sy, 'Início');
 }
 /* quadros das vistas de resposta */
 function pvOrtoAnswer(doc, m, sol, X0, Y0, AW, AH, gab){
@@ -2388,7 +2388,6 @@ function pvOrtoAnswer(doc, m, sol, X0, Y0, AW, AH, gab){
       doc.setDrawColor(0); doc.setLineWidth(0.35); doc.setLineDashPattern([1.6, 1], 0); sol.views[k].hid.forEach(L);
       doc.setLineWidth(0.7); doc.setLineDashPattern([], 0); sol.views[k].vis.forEach(L);
     }
-    const [ox, oy] = G(...origin[k]); pvStartMark(doc, ox, oy, '');
   }
 }
 function buildProva(gab){
@@ -2441,11 +2440,11 @@ function buildProva(gab){
     doc.setFont('helvetica', 'normal'); doc.setFontSize(compact ? 8.4 : 9.2);
     const st = compact
       ? (q.tipo === 'iso'
-        ? 'Com base nas vistas (1º diedro), desenhe a perspectiva isométrica na malha, iniciando pelo ponto indicado. Represente apenas as arestas visíveis. 1 quadrado das vistas = 1 módulo da malha.'
-        : 'Com base na perspectiva, desenhe as vistas frontal, lateral esquerda e superior nos quadros (1º diedro), iniciando cada uma pelo ponto marcado. Arestas invisíveis tracejadas. 1 quadrinho das faces = 1 quadrado da malha.')
+        ? 'Com base nas vistas (1º diedro), desenhe a perspectiva isométrica na malha. Represente apenas as arestas visíveis. 1 quadrado das vistas = 1 módulo da malha.'
+        : 'Com base na perspectiva, desenhe as vistas frontal, lateral esquerda e superior, cada uma no seu quadro (1º diedro). Arestas invisíveis tracejadas. 1 quadrinho das faces = 1 quadrado da malha.')
       : (q.tipo === 'iso'
-        ? 'Com base nas vistas ortográficas (1º diedro), desenhe a perspectiva isométrica da peça na malha de resposta, iniciando pelo ponto indicado, que corresponde ao vértice inferior da peça mais próximo do observador. Represente apenas as arestas visíveis. Cada quadrado das vistas corresponde a 1 módulo da malha isométrica.'
-        : 'Com base na perspectiva isométrica, desenhe as vistas frontal, lateral esquerda e superior nos quadros indicados (1º diedro), iniciando cada vista pelo ponto marcado, que corresponde ao seu canto inferior esquerdo. Use linha contínua para as arestas visíveis e tracejada para as invisíveis. Cada quadrinho das faces da perspectiva corresponde a 1 quadrado da malha.');
+        ? 'Com base nas vistas ortográficas (1º diedro), desenhe a perspectiva isométrica da peça na malha de resposta. Represente apenas as arestas visíveis. Cada quadrado das vistas corresponde a 1 módulo da malha isométrica.'
+        : 'Com base na perspectiva isométrica, desenhe as vistas frontal, lateral esquerda e superior, cada uma no seu quadro (1º diedro). Use linha contínua para as arestas visíveis e tracejada para as invisíveis. Cada quadrinho das faces da perspectiva corresponde a 1 quadrado da malha.');
     const sl = doc.splitTextToSize(latin(st), AW); doc.text(sl, X0, y); y += sl.length * (compact ? 3.5 : 3.9) + (compact ? 1.5 : 3);
     const persp = (x, yy, w, h) => {
       if (sol.orto === 'FR'){
