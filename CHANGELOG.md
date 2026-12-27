@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 2.4 (dezembro de 2026)
+- Aplicativo instalável (PWA) no PC, Android e iPhone/iPad, com funcionamento sem internet depois da primeira abertura e atualização automática.
+- Novos arquivos: `manifest.webmanifest`, `sw.js` e ícones. Ao publicar uma versão nova, altere o nome do CACHE em `sw.js`.
+
 ## 2.3.4 (dezembro de 2026)
 - Prova em PDF: nas questões de vistas, a malha de resposta fica só quadriculada, sem os quadros e os nomes das vistas (no gabarito os nomes continuam, para orientar a correção).
 

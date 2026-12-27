@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c4e80">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Isométrica">
 <title>Isométrica — prática de perspectiva a partir de vistas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -395,7 +402,9 @@ textarea.txt{ resize:vertical; }
     <aside class="panel results" id="results" aria-live="polite"></aside>
   </div>
 </main>
-<footer class="foot">Isométrica, versão <span id="appVer"></span>. <a href="#professor" id="profLink">Painel do professor</a></footer>
+<footer class="foot">Isométrica, versão <span id="appVer"></span>. <a href="#professor" id="profLink">Painel do professor</a>
+  <button class="btn" id="instBtn" hidden style="margin-left:10px">Instalar aplicativo</button>
+  <span id="instTip" hidden> No iPhone ou iPad: toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</span></footer>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="loginDlg" class="dlg" aria-labelledby="lgTitle" style="width:min(380px,94vw)">
   <div class="rep-head"><h2 id="lgTitle">Painel do professor</h2></div>
@@ -678,7 +687,7 @@ const EXERCICIOS_BASE = [
  {id:'p12',grupo:G4,nome:'6.12 – Bloco com furos passantes cruzados',nivel:'Difícil',prims:[B(0,6,0,6,0,1),B(0,6,0,2,1,5),B(0,6,4,6,1,5),B(0,6,0,6,5,6),B(0,1,0,6,6,8),B(5,6,0,6,6,8),B(0,6,0,6,8,9)]}
 ];
 /*</EXERCICIOS>*/
-const APP_VERSION = '2.3.4';
+const APP_VERSION = '2.4';
 const EXERCISES = [], BAD_EXERCISES = [];
 (() => {
   const src = Array.isArray(window.ISO_EXERCICIOS) ? window.ISO_EXERCICIOS : (Array.isArray(EXERCICIOS_BASE) ? EXERCICIOS_BASE : []);
@@ -2925,6 +2934,30 @@ for (let i = EXERCISES.length - 1; i >= 0; i--){
   catch (err){ BAD_EXERCISES.push(`${e.nome || e.id}: geometria inválida (${err.message})`); EXERCISES.splice(i, 1); }
 }
 $('#appVer').textContent = APP_VERSION;
+/* ---------- instalação como aplicativo (PWA) ---------- */
+{
+  const pwa = !!document.querySelector('link[rel="manifest"]') && (location.protocol === 'https:' || location.hostname === 'localhost');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (pwa && 'serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing; if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'activated' && navigator.serviceWorker.controller) toast('Nova versão do aplicativo baixada. Ela será usada na próxima abertura.'); });
+      });
+    }).catch(err => console.warn('Service worker não registrado:', err));
+  }
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (!standalone) $('#instBtn').hidden = false; });
+  $('#instBtn').onclick = async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try { const r = await deferred.userChoice; if (r.outcome === 'accepted') toast('Aplicativo instalado.'); } catch (e) {}
+    deferred = null; $('#instBtn').hidden = true;
+  };
+  addEventListener('appinstalled', () => { $('#instBtn').hidden = true; });
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (pwa && ios && !standalone) $('#instTip').hidden = false;
+}
 if (document.querySelector('script[src="exercicios.js"]') && !Array.isArray(window.ISO_EXERCICIOS)){
   const w = $('#exWarn'); w.hidden = false;
   w.innerHTML = '<b>O arquivo exercicios.js não foi encontrado na pasta do aplicativo ou tem um erro de digitação.</b> Está sendo usada a lista de peças interna. Para usar as suas peças e a senha do painel, coloque o exercicios.js na mesma pasta do index.html.';

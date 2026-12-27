@@ -18,6 +18,14 @@ Versão: 2.1 (novembro de 2026)
 
 Todos os arquivos ficam juntos na mesma pasta, sem subpastas, tanto no computador quanto no GitHub.
 
+## Instalar o aplicativo (PC e celular)
+
+- **PC (Chrome ou Edge):** abra o site e clique no ícone de instalar na barra de endereço, ou no botão **Instalar aplicativo** no rodapé.
+- **Android (Chrome):** toque em **Instalar aplicativo** (aviso ou menu ⋮).
+- **iPhone/iPad (Safari):** Compartilhar → **Adicionar à Tela de Início**.
+
+Depois da primeira abertura, o aplicativo funciona sem internet. Quando há internet, baixa sozinho a versão nova publicada no GitHub.
+
 ## Publicar no GitHub Pages
 
 1. No repositório `santosjp10.github.io`, abra a pasta `Perspectiva`.
