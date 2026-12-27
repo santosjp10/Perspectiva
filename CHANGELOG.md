@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 2.3.4 (dezembro de 2026)
+- Prova em PDF: nas questões de vistas, a malha de resposta fica só quadriculada, sem os quadros e os nomes das vistas (no gabarito os nomes continuam, para orientar a correção).
+
 ## 2.3.3 (dezembro de 2026)
 - Prova em PDF: retirada a marcação do ponto inicial na perspectiva e nas vistas; enunciados e instruções ajustados.
 

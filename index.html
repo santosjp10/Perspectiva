@@ -678,7 +678,7 @@ const EXERCICIOS_BASE = [
  {id:'p12',grupo:G4,nome:'6.12 – Bloco com furos passantes cruzados',nivel:'Difícil',prims:[B(0,6,0,6,0,1),B(0,6,0,2,1,5),B(0,6,4,6,1,5),B(0,6,0,6,5,6),B(0,1,0,6,6,8),B(5,6,0,6,6,8),B(0,6,0,6,8,9)]}
 ];
 /*</EXERCICIOS>*/
-const APP_VERSION = '2.3.3';
+const APP_VERSION = '2.3.4';
 const EXERCISES = [], BAD_EXERCISES = [];
 (() => {
   const src = Array.isArray(window.ISO_EXERCICIOS) ? window.ISO_EXERCICIOS : (Array.isArray(EXERCICIOS_BASE) ? EXERCICIOS_BASE : []);
@@ -2381,9 +2381,8 @@ function pvOrtoAnswer(doc, m, sol, X0, Y0, AW, AH, gab){
   const names = { front:'Vista frontal', left:'Vista lateral esquerda', top:'Vista superior' };
   for (const k of ['front', 'left', 'top']){
     const [fx, fy] = G(...frames[k]);
-    doc.setDrawColor(110); doc.setLineWidth(0.25); doc.setLineDashPattern([1.5, 1.2], 0); doc.rect(fx, fy, R * s, R * s); doc.setLineDashPattern([], 0);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(60); doc.text(latin(names[k]), fx + 1, fy + 3.6);
     if (gab){
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(60); doc.text(latin(names[k]), fx + 1, fy + 3.6);
       const L = key => { const [a1, b1, a2, b2] = pe(key); const p = G(origin[k][0] + a1, origin[k][1] - b1), q = G(origin[k][0] + a2, origin[k][1] - b2); doc.line(p[0], p[1], q[0], q[1]); };
       doc.setDrawColor(0); doc.setLineWidth(0.35); doc.setLineDashPattern([1.6, 1], 0); sol.views[k].hid.forEach(L);
       doc.setLineWidth(0.7); doc.setLineDashPattern([], 0); sol.views[k].vis.forEach(L);
@@ -2441,10 +2440,10 @@ function buildProva(gab){
     const st = compact
       ? (q.tipo === 'iso'
         ? 'Com base nas vistas (1º diedro), desenhe a perspectiva isométrica na malha. Represente apenas as arestas visíveis. 1 quadrado das vistas = 1 módulo da malha.'
-        : 'Com base na perspectiva, desenhe as vistas frontal, lateral esquerda e superior, cada uma no seu quadro (1º diedro). Arestas invisíveis tracejadas. 1 quadrinho das faces = 1 quadrado da malha.')
+        : 'Com base na perspectiva, desenhe na malha as vistas frontal, lateral esquerda e superior, dispostas no 1º diedro. Arestas invisíveis tracejadas. 1 quadrinho das faces = 1 quadrado da malha.')
       : (q.tipo === 'iso'
         ? 'Com base nas vistas ortográficas (1º diedro), desenhe a perspectiva isométrica da peça na malha de resposta. Represente apenas as arestas visíveis. Cada quadrado das vistas corresponde a 1 módulo da malha isométrica.'
-        : 'Com base na perspectiva isométrica, desenhe as vistas frontal, lateral esquerda e superior, cada uma no seu quadro (1º diedro). Use linha contínua para as arestas visíveis e tracejada para as invisíveis. Cada quadrinho das faces da perspectiva corresponde a 1 quadrado da malha.');
+        : 'Com base na perspectiva isométrica, desenhe na malha as vistas frontal, lateral esquerda e superior, dispostas no 1º diedro (lateral esquerda à direita da frontal e superior abaixo dela). Use linha contínua para as arestas visíveis e tracejada para as invisíveis. Cada quadrinho das faces da perspectiva corresponde a 1 quadrado da malha.');
     const sl = doc.splitTextToSize(latin(st), AW); doc.text(sl, X0, y); y += sl.length * (compact ? 3.5 : 3.9) + (compact ? 1.5 : 3);
     const persp = (x, yy, w, h) => {
       if (sol.orto === 'FR'){
